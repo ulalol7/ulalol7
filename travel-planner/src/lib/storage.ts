@@ -1,6 +1,7 @@
 import type { AllDayEvent, ChecklistItem, StorageData, Trip, TripEvent } from '../types';
 import { isCategory } from './categories';
 import { isDateStr, tripLength } from './dates';
+import { claudeUse, inFrame } from './claude';
 import { newId } from './id';
 
 export const STORAGE_KEY = 'travel-planner';
@@ -146,8 +147,20 @@ export function parseImport(text: string): Trip[] {
   return [normalizeTrip(data)];
 }
 
-export function downloadJson(filename: string, data: unknown): void {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+/** JSON 파일 저장. Claude 아티팩트에서는 downloads 기능을, 일반 브라우저에서는 링크 다운로드를 쓴다. */
+export async function downloadJson(filename: string, data: unknown): Promise<'saved' | 'declined' | 'failed'> {
+  const text = JSON.stringify(data, null, 2);
+  const downloads = await claudeUse('downloads');
+  if (downloads) {
+    try {
+      await downloads.save({ filename, data: text });
+      return 'saved';
+    } catch (err) {
+      return (err as { code?: string })?.code === 'declined' ? 'declined' : 'failed';
+    }
+  }
+  if (inFrame() && (window as unknown as { claude?: unknown }).claude) return 'failed';
+  const blob = new Blob([text], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -156,4 +169,5 @@ export function downloadJson(filename: string, data: unknown): void {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return 'saved';
 }

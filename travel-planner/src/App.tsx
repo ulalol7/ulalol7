@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
+import ConfirmHost from './components/ConfirmHost';
 import TripListPage from './components/TripListPage';
 import TripPage from './components/TripPage';
+import { startCloudSync } from './lib/cloud';
+import { useStore } from './store/useStore';
 
 function useHash() {
   const [hash, setHash] = useState(() => window.location.hash);
@@ -12,12 +15,28 @@ function useHash() {
   return hash;
 }
 
+let cloudStarted = false;
+
 export default function App() {
   const hash = useHash();
-  const m = hash.match(/^#\/trip\/(.+)$/);
-  if (m) {
-    const id = decodeURIComponent(m[1]);
-    return <TripPage key={id} tripId={id} />;
+  const cloud = useStore((s) => s.cloud);
+  useEffect(() => {
+    if (cloudStarted) return;
+    cloudStarted = true;
+    void startCloudSync();
+  }, []);
+
+  if (cloud === 'loading') {
+    return (
+      <div className="flex h-full items-center justify-center text-sm text-slate-500">☁️ 여행 일정을 불러오는 중…</div>
+    );
   }
-  return <TripListPage />;
+
+  const m = hash.match(/^#trip-(.+)$/);
+  return (
+    <>
+      {m ? <TripPage key={m[1]} tripId={decodeURIComponent(m[1])} /> : <TripListPage />}
+      <ConfirmHost />
+    </>
+  );
 }

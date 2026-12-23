@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { formatRange } from '../lib/dates';
 import { ImportError, SCHEMA_VERSION, downloadJson, parseImport } from '../lib/storage';
 import { createTrip, deleteTrip, duplicateTrip, importTrips } from '../store/actions';
-import { useStore } from '../store/useStore';
+import { askConfirm, useStore } from '../store/useStore';
+import CloudStatus from './CloudStatus';
 import Modal from './Modal';
 import Toast from './Toast';
 import TripForm, { defaultFormValues } from './TripForm';
@@ -29,6 +30,7 @@ export default function TripListPage() {
         <div>
           <h1 className="text-2xl font-bold">✈️ 여행 일정 플래너</h1>
           <p className="mt-1 text-sm text-slate-500">여행 기간을 만들고, 시간표에 드래그해서 일정을 채워보세요.</p>
+          <CloudStatus className="mt-1" />
         </div>
         <div className="flex gap-2">
           <input
@@ -48,7 +50,10 @@ export default function TripListPage() {
           <button
             className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50 disabled:opacity-40"
             disabled={trips.length === 0}
-            onClick={() => downloadJson('travel-planner-backup.json', { schemaVersion: SCHEMA_VERSION, trips })}
+            onClick={async () => {
+              const r = await downloadJson('travel-planner-backup.json', { schemaVersion: SCHEMA_VERSION, trips });
+              if (r === 'failed') showToast({ message: '이 화면에서는 파일을 저장할 수 없어요.' });
+            }}
           >
             전체 백업
           </button>
@@ -70,7 +75,7 @@ export default function TripListPage() {
         <ul className="grid gap-3 sm:grid-cols-2">
           {sorted.map((t) => (
             <li key={t.id} className="group rounded-xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md">
-              <a href={`#/trip/${encodeURIComponent(t.id)}`} className="block px-5 pt-4 pb-2">
+              <a href={`#trip-${encodeURIComponent(t.id)}`} className="block px-5 pt-4 pb-2">
                 <div className="text-lg font-semibold">{t.name}</div>
                 {t.destination && <div className="text-sm text-slate-500">📍 {t.destination}</div>}
                 <div className="mt-1 text-sm text-slate-600">{formatRange(t.startDate, t.endDate)}</div>
@@ -82,8 +87,8 @@ export default function TripListPage() {
                 </button>
                 <button
                   className="rounded px-2 py-1 text-xs text-red-500 hover:bg-red-50"
-                  onClick={() => {
-                    if (confirm(`"${t.name}" 여행을 삭제할까요? 되돌릴 수 없어요.`)) deleteTrip(t.id);
+                  onClick={async () => {
+                    if (await askConfirm(`"${t.name}" 여행을 삭제할까요? 되돌릴 수 없어요.`, '삭제')) deleteTrip(t.id);
                   }}
                 >
                   삭제
@@ -103,7 +108,7 @@ export default function TripListPage() {
             onSubmit={(v) => {
               const trip = createTrip(v);
               setCreating(false);
-              location.hash = `#/trip/${encodeURIComponent(trip.id)}`;
+              location.hash = `#trip-${encodeURIComponent(trip.id)}`;
             }}
           />
         </Modal>

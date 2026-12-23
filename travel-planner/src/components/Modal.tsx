@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
+import { useStore } from '../store/useStore';
 
 export default function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !useStore.getState().confirmDialog) {
         e.stopPropagation();
         onClose();
       }

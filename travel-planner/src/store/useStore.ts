@@ -20,6 +20,17 @@ export interface UIState {
   lastClickedDate: string | null;
   clipboard: TripEvent | null;
   toast: Toast | null;
+  /** 앱 안의 확인 창 */
+  confirmDialog: ConfirmDialog | null;
+  /** 클라우드 저장 상태. local = 클라우드 없음(일반 브라우저) */
+  cloud: 'local' | 'loading' | 'ready' | 'saving' | 'offline' | 'error';
+}
+
+export interface ConfirmDialog {
+  message: string;
+  confirmLabel: string;
+  danger: boolean;
+  resolve: (ok: boolean) => void;
 }
 
 type TripsUpdater = (trips: Trip[]) => Trip[];
@@ -68,6 +79,8 @@ export const useStore = create<StoreState>()((set, get) => ({
   lastClickedDate: null,
   clipboard: null,
   toast: null,
+  confirmDialog: null,
+  cloud: 'local',
 
   commit: (fn) => {
     get().endEdit();
@@ -157,4 +170,22 @@ if (hasStorage) {
       persist();
     });
   }
+}
+
+/** confirm() 대신 쓰는 앱 안의 확인 창 */
+export function askConfirm(message: string, confirmLabel = '확인', danger = true): Promise<boolean> {
+  return new Promise((resolve) => {
+    useStore.getState().confirmDialog?.resolve(false);
+    useStore.setState({
+      confirmDialog: {
+        message,
+        confirmLabel,
+        danger,
+        resolve: (ok) => {
+          useStore.setState({ confirmDialog: null });
+          resolve(ok);
+        },
+      },
+    });
+  });
 }

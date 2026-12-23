@@ -10,7 +10,7 @@ import {
   nudgeSelection,
   pasteClipboard,
 } from '../store/actions';
-import { useStore } from '../store/useStore';
+import { askConfirm, useStore } from '../store/useStore';
 import DetailPanel from './DetailPanel';
 import Modal from './Modal';
 import PrintView from './PrintView';
@@ -29,8 +29,8 @@ function useShortcuts(tripId: string, disabled: boolean) {
     if (disabled) return;
     const onKey = (e: KeyboardEvent) => {
       // 입력창에 포커스가 있으면 앱 단축키를 가로채지 않는다(브라우저 기본 텍스트 편집).
-      if (isTyping(e.target) || e.isComposing) return;
       const s = useStore.getState();
+      if (isTyping(e.target) || e.isComposing || s.confirmDialog) return;
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
       if (mod && key === 'z') {
@@ -112,11 +112,14 @@ export default function TripPage({ tripId }: { tripId: string }) {
   useShortcuts(tripId, settingsOpen);
 
   const onApplySettings = useCallback(
-    (v: TripFormValues) => {
+    async (v: TripFormValues) => {
       const t = getTrip(tripId);
       if (!t) return;
       const n = countOutOfRange(t, v);
-      if (n > 0 && !confirm(`변경한 기간/시간 범위 밖에 있는 일정 ${n}개가 삭제됩니다. 계속할까요?\n(Ctrl+Z로 되돌릴 수 있어요)`)) {
+      if (
+        n > 0 &&
+        !(await askConfirm(`변경한 기간/시간 범위 밖에 있는 일정 ${n}개가 삭제됩니다. 계속할까요? (Ctrl+Z로 되돌릴 수 있어요)`, '삭제하고 저장'))
+      ) {
         return;
       }
       applyTripSettings(tripId, v);
@@ -129,7 +132,7 @@ export default function TripPage({ tripId }: { tripId: string }) {
     return (
       <div className="p-10 text-center">
         <p className="text-slate-600">여행을 찾을 수 없어요.</p>
-        <a href="#/" className="mt-3 inline-block text-blue-600 hover:underline">
+        <a href="#" className="mt-3 inline-block text-blue-600 hover:underline">
           ← 목록으로
         </a>
       </div>
